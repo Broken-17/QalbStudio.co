@@ -19,6 +19,7 @@ export function orderMessage(lines, checkout = {}, p = null) {
   lines.forEach((l, i) => {
     const bits = [l.product.name];
     if (l.size) bits.push(`Size ${l.size}`);
+    if (l.color) bits.push(l.color);
     bits.push(`x ${l.qty}`);
     if (typeof l.product.price === 'number') bits.push(money(l.product.price * l.qty));
     out.push(`${i + 1}. ${bits.join(' - ')}`);
@@ -47,10 +48,11 @@ export function orderMessage(lines, checkout = {}, p = null) {
 }
 
 // "Order now" straight from a product page, one item, details collected on WhatsApp
-export const quickBuyMessage = (product, size, qty, replyLang = 'en') => {
+export const quickBuyMessage = (product, size, qty, replyLang = 'en', color = '') => {
   const out = [`${site.greeting} ${site.short} Studio,`, "I'd like to order:", ''];
   const bits = [product.name];
   if (size) bits.push(`Size ${size}`);
+  if (color) bits.push(color);
   bits.push(`x ${qty}`);
   if (typeof product.price === 'number') bits.push(money(product.price * qty));
   out.push(`1. ${bits.join(' - ')}`, `   ${productUrl(product.slug)}`, '');

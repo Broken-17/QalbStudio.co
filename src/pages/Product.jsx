@@ -6,7 +6,7 @@ import { WhatsAppIcon } from '../components/Icons';
 import { useCart } from '../context/CartContext';
 import { store } from '../config/store';
 import { useI18n } from '../i18n';
-import { getProduct, products } from '../lib/catalog';
+import { colorImages, getProduct, products, swatchColor } from '../lib/catalog';
 import { money, percentOff } from '../lib/format';
 import { quickBuyMessage, waLink, productUrl } from '../lib/whatsapp';
 import { useTitle } from '../hooks/hooks';
@@ -19,25 +19,32 @@ export default function Product() {
   const p = raw ? loc(raw) : null;
   const { add, notify } = useCart();
   const [idx, setIdx] = useState(0);
+  const [color, setColor] = useState('');
   const [size, setSize] = useState('');
   const [qty, setQty] = useState(1);
   const [needSize, setNeedSize] = useState(false);
   const [zoom, setZoom] = useState(false);
   useTitle(p?.name);
+  const pickedColor = color || raw?.colors?.[0] || '';
+  const view = raw ? colorImages(raw, pickedColor) : { images: [], imageLabels: [] };
+  const images = view.images;
 
   useEffect(() => {
+    setColor('');
     setIdx(0);
     setSize('');
     setQty(1);
     setNeedSize(false);
   }, [slug]);
 
+  useEffect(() => setIdx(0), [color]);
+
   useEffect(() => {
     if (!zoom || !p) return undefined;
     const k = (e) => {
       if (e.key === 'Escape') setZoom(false);
-      if (e.key === 'ArrowRight') setIdx((i) => (i + 1) % p.images.length);
-      if (e.key === 'ArrowLeft') setIdx((i) => (i - 1 + p.images.length) % p.images.length);
+      if (e.key === 'ArrowRight') setIdx((i) => (i + 1) % images.length);
+      if (e.key === 'ArrowLeft') setIdx((i) => (i - 1 + images.length) % images.length);
     };
     document.addEventListener('keydown', k);
     document.body.style.overflow = 'hidden';
@@ -45,7 +52,7 @@ export default function Product() {
       document.removeEventListener('keydown', k);
       document.body.style.overflow = '';
     };
-  }, [zoom, p]);
+  }, [zoom, p, images.length]);
 
   if (!p) return <NotFound />;
 
@@ -58,10 +65,10 @@ export default function Product() {
     }
     return true;
   };
-  const addToBag = () => guard() && add(p.slug, size, qty);
+  const addToBag = () => guard() && add(p.slug, size, qty, pickedColor);
   const buyNow = () => {
     if (!guard()) return;
-    window.open(waLink(quickBuyMessage(p, size, qty, lang)), '_blank', 'noopener');
+    window.open(waLink(quickBuyMessage(p, size, qty, lang, pickedColor)), '_blank', 'noopener');
   };
   const share = async () => {
     const url = productUrl(p.slug);
@@ -77,10 +84,10 @@ export default function Product() {
   };
   const related = products.filter((x) => x.slug !== p.slug && x.category === p.category).slice(0, 4);
   const lbl = (i) => {
-    const k = raw.imageLabels[i];
+    const k = view.imageLabels[i];
     return k ? t(`img.${k}`) : t('img.photo', { n: i + 1 });
   };
-  const go = (d) => setIdx((i) => (i + d + p.images.length) % p.images.length);
+  const go = (d) => setIdx((i) => (i + d + images.length) % images.length);
 
   return (
     <section className="section page-top">
@@ -92,7 +99,7 @@ export default function Product() {
         <div className="pdp">
           <div className="gallery">
             <div className="thumbs" role="tablist" aria-label="Product photos">
-              {p.images.map((src, i) => (
+              {images.map((src, i) => (
                 <button key={src} className={i === idx ? 'on' : ''} onClick={() => setIdx(i)} aria-label={lbl(i)} data-tip={lbl(i)} role="tab" aria-selected={i === idx}>
                   <img src={src} alt="" loading="lazy" />
                   <small>{lbl(i)}</small>
@@ -101,9 +108,9 @@ export default function Product() {
             </div>
             <div className="stage">
               <button className="stage-img" onClick={() => setZoom(true)} aria-label={t('tip.zoom')} data-tip={t('tip.zoom')}>
-                <img src={p.images[idx]} alt={`${p.name}, ${lbl(idx)}`} />
+                <img src={images[idx]} alt={`${p.name}, ${lbl(idx)}`} />
               </button>
-              {p.images.length > 1 && (
+              {images.length > 1 && (
                 <>
                   <button className="st-btn l" onClick={() => go(-1)} aria-label={t('tip.prev')} data-tip={t('tip.prev')}><ChevronLeft size={22} /></button>
                   <button className="st-btn r" onClick={() => go(1)} aria-label={t('tip.next')} data-tip={t('tip.next')}><ChevronRight size={22} /></button>
@@ -129,8 +136,17 @@ export default function Product() {
 
             {p.description && <p className="desc">{p.description}</p>}
 
-            {p.colors.length > 0 && (
-              <p className="colors"><span>{t('pdp.colour')}</span> {p.colors.join(', ')}</p>
+            {raw.colors.length > 1 ? (
+              <div className="swatches">
+                <p className="colors"><span>{t('pdp.colour')}</span> {p.colors[raw.colors.indexOf(pickedColor)] || pickedColor}</p>
+                <div className="sw-row" role="radiogroup" aria-label={t('pdp.colour')}>
+                  {raw.colors.map((c, i) => (
+                    <button key={c} role="radio" aria-checked={c === pickedColor} className={`sw${c === pickedColor ? ' on' : ''}`} style={{ '--sw': swatchColor(c) }} onClick={() => setColor(c)} data-tip={p.colors[i] || c} aria-label={p.colors[i] || c}><i /></button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              p.colors.length > 0 && <p className="colors"><span>{t('pdp.colour')}</span> {p.colors.join(', ')}</p>
             )}
 
             {needs && (
@@ -198,9 +214,9 @@ export default function Product() {
       {zoom && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label={t('tip.zoom')} onClick={() => setZoom(false)}>
           <button className="lb-close" aria-label={t('tip.close')} data-tip={t('tip.close')} onClick={() => setZoom(false)}><X size={26} /></button>
-          {p.images.length > 1 && <button className="st-btn l" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label={t('tip.prev')}><ChevronLeft size={26} /></button>}
-          <img src={p.images[idx]} alt={p.name} onClick={(e) => e.stopPropagation()} />
-          {p.images.length > 1 && <button className="st-btn r" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label={t('tip.next')}><ChevronRight size={26} /></button>}
+          {images.length > 1 && <button className="st-btn l" onClick={(e) => { e.stopPropagation(); go(-1); }} aria-label={t('tip.prev')}><ChevronLeft size={26} /></button>}
+          <img src={images[idx]} alt={p.name} onClick={(e) => e.stopPropagation()} />
+          {images.length > 1 && <button className="st-btn r" onClick={(e) => { e.stopPropagation(); go(1); }} aria-label={t('tip.next')}><ChevronRight size={26} /></button>}
         </div>
       )}
     </section>

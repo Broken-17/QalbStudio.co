@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from 'react';
-import { getProduct } from '../lib/catalog';
+import { colorImages, getProduct } from '../lib/catalog';
 import { store } from '../config/store';
 
 const KEY = 'qalb_bag_v1';
@@ -22,10 +22,10 @@ function reducer(items, a) {
   const max = store.maxPerItem || 10;
   switch (a.type) {
     case 'add': {
-      const key = `${a.slug}|${a.size || ''}`;
+      const key = `${a.slug}|${a.size || ''}|${a.color || ''}`;
       const found = items.find((i) => i.key === key);
       if (found) return items.map((i) => (i.key === key ? { ...i, qty: Math.min(i.qty + a.qty, max) } : i));
-      return [...items, { key, slug: a.slug, size: a.size || '', qty: Math.min(a.qty, max) }];
+      return [...items, { key, slug: a.slug, size: a.size || '', color: a.color || '', qty: Math.min(a.qty, max) }];
     }
     case 'qty':
       return items.map((i) => (i.key === a.key ? { ...i, qty: Math.max(1, Math.min(a.qty, max)) } : i));
@@ -72,15 +72,24 @@ export function CartProvider({ children }) {
 
   // join with the live catalog, so removed products drop out and prices stay current
   const lines = useMemo(
-    () => items.map((i) => ({ ...i, product: getProduct(i.slug) })).filter((l) => l.product),
+    () =>
+      items
+        .map((i) => {
+          const prod = getProduct(i.slug);
+          if (!prod) return null;
+          // show the photos of the chosen colour in the bag
+          const imgs = colorImages(prod, i.color).images;
+          return { ...i, product: imgs.length ? { ...prod, images: imgs } : prod };
+        })
+        .filter(Boolean),
     [items]
   );
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + (typeof l.product.price === 'number' ? l.product.price * l.qty : 0), 0);
   const allPriced = lines.every((l) => typeof l.product.price === 'number');
 
-  const add = useCallback((slug, size, qty = 1) => {
-    dispatch({ type: 'add', slug, size, qty });
+  const add = useCallback((slug, size, qty = 1, color = '') => {
+    dispatch({ type: 'add', slug, size, qty, color });
     setDrawer(true);
   }, []);
   const setCheckout = useCallback((patch) => setCheckoutState((c) => ({ ...c, ...patch })), []);

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { money, percentOff } from '../lib/format';
 import { useI18n } from '../i18n';
+import { swatchColor } from '../lib/catalog';
 
 export default function ProductCard({ p: raw, i = 0 }) {
   const { t, loc, cat } = useI18n();
@@ -11,7 +12,7 @@ export default function ProductCard({ p: raw, i = 0 }) {
     <Link to={`/product/${p.slug}`} className="pcard" style={{ '--i': i }}>
       <div className="pimg">
         <img src={p.images[0]} alt={p.name} loading="lazy" />
-        {p.images[1] && <img className="alt" src={p.images[1]} alt="" loading="lazy" aria-hidden="true" />}
+        {(p.images[1] || p.variants?.[1]?.images[0]) && <img className="alt" src={p.images[1] || p.variants[1].images[0]} alt="" loading="lazy" aria-hidden="true" />}
         <div className="pbadges">
           {!p.inStock && <span className="pb dark">{t('card.sold')}</span>}
           {p.inStock && p.tags.includes('new') && <span className="pb">{t('card.new')}</span>}
@@ -22,6 +23,11 @@ export default function ProductCard({ p: raw, i = 0 }) {
       <div className="pinfo">
         <h3>{p.name}</h3>
         <p className="pcat">{cat(p.category)}</p>
+        {raw.colors.length > 1 && (
+          <p className="pdots" aria-label={p.colors.join(', ')}>
+            {raw.colors.map((c) => <i key={c} style={{ '--sw': swatchColor(c) }} />)}
+          </p>
+        )}
         <p className="pprice">
           {price ? <strong>{price}</strong> : <em>{t('card.ask')}</em>}
           {off > 0 && <s>{money(p.mrp)}</s>}

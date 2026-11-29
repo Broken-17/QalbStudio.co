@@ -37,7 +37,7 @@ export default function CartDrawer() {
                     <Link to={`/product/${l.product.slug}`} onClick={closeDrawer} className="d-img"><img src={l.product.images[0]} alt={p.name} /></Link>
                     <div className="d-main">
                       <Link to={`/product/${l.product.slug}`} onClick={closeDrawer}><h3>{p.name}</h3></Link>
-                      {l.size && <p className="muted small">{t('bag.size', { s: l.size })}</p>}
+                      {(l.size || l.color) && <p className="muted small">{[l.size && t('bag.size', { s: l.size }), l.color].filter(Boolean).join(' · ')}</p>}
                       <div className="qty sm">
                         <button data-tip={t('tip.minus')} aria-label={t('tip.minus')} onClick={() => setQty(l.key, l.qty - 1)}><Minus size={13} /></button>
                         <output>{l.qty}</output>
